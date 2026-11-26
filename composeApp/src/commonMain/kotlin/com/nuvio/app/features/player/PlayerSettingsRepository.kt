@@ -93,6 +93,8 @@ data class PlayerSettingsUiState(
     val streamAutoPlayTimeoutSeconds: Int = 3,
     val skipIntroEnabled: Boolean = true,
     val autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet(),
+    val cleanSkipEnabled: Boolean = false,
+    val cleanSkipCategories: Set<String> = emptySet(),
     val animeSkipEnabled: Boolean = false,
     val animeSkipClientId: String = "",
     val introDbApiKey: String = "",
@@ -209,6 +211,8 @@ object PlayerSettingsRepository {
     private var streamAutoPlayTimeoutSeconds = 3
     private var skipIntroEnabled = true
     private var autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet()
+    private var cleanSkipEnabled = false
+    private var cleanSkipCategories: Set<String> = emptySet()
     private var animeSkipEnabled = false
     private var animeSkipClientId = ""
     private var introDbApiKey = ""
@@ -313,6 +317,8 @@ object PlayerSettingsRepository {
         streamAutoPlayTimeoutSeconds = 3
         skipIntroEnabled = true
         autoSkipSegmentTypes = emptySet()
+        cleanSkipEnabled = false
+        cleanSkipCategories = emptySet()
         animeSkipEnabled = false
         animeSkipClientId = ""
         introDbApiKey = ""
@@ -488,6 +494,8 @@ object PlayerSettingsRepository {
             ?.mapNotNull(AutoSkipSegmentType::fromStoredValue)?.toSet() ?: buildSet {
                 if (PlayerSettingsStorage.loadAutoSkipMovieCredits() == true) add(AutoSkipSegmentType.MOVIE_CREDITS)
             }
+        cleanSkipEnabled = PlayerSettingsStorage.loadCleanSkipEnabled() ?: false
+        cleanSkipCategories = PlayerSettingsStorage.loadCleanSkipCategories() ?: emptySet()
         animeSkipEnabled = PlayerSettingsStorage.loadAnimeSkipEnabled() ?: false
         animeSkipClientId = PlayerSettingsStorage.loadAnimeSkipClientId() ?: ""
         introDbApiKey = PlayerSettingsStorage.loadIntroDbApiKey() ?: ""
@@ -1100,6 +1108,23 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveAutoSkipSegmentTypes(updated.mapTo(linkedSetOf()) { it.storedValue })
     }
 
+    fun setCleanSkipEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (cleanSkipEnabled == enabled) return
+        cleanSkipEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveCleanSkipEnabled(enabled)
+    }
+
+    fun setCleanSkipCategoryEnabled(categoryKey: String, enabled: Boolean) {
+        ensureLoaded()
+        val updated = if (enabled) cleanSkipCategories + categoryKey else cleanSkipCategories - categoryKey
+        if (cleanSkipCategories == updated) return
+        cleanSkipCategories = updated
+        publish()
+        PlayerSettingsStorage.saveCleanSkipCategories(updated)
+    }
+
     fun setAnimeSkipEnabled(enabled: Boolean) {
         ensureLoaded()
         if (animeSkipEnabled == enabled) return
@@ -1459,6 +1484,8 @@ object PlayerSettingsRepository {
             streamAutoPlayTimeoutSeconds = streamAutoPlayTimeoutSeconds,
             skipIntroEnabled = skipIntroEnabled,
             autoSkipSegmentTypes = autoSkipSegmentTypes,
+            cleanSkipEnabled = cleanSkipEnabled,
+            cleanSkipCategories = cleanSkipCategories,
             animeSkipEnabled = animeSkipEnabled,
             animeSkipClientId = animeSkipClientId,
             introDbApiKey = introDbApiKey,

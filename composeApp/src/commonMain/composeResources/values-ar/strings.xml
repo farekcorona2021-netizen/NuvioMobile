@@ -2527,4 +2527,18 @@
     <string name="subtitle_shadow_opacity">عتامة الظل</string>
     <string name="subtitle_shadow_size">حجم الظل</string>
     <string name="subtitle_reset_appearance">إعادة ضبط المظهر</string>
+    <string name="settings_playback_clean_skip">CleanSkip</string>
+    <string name="settings_playback_clean_skip_description">تخطي المشاهد غير المرغوبة تلقائيًا أثناء البث المباشر.</string>
+    <string name="settings_playback_clean_skip_categories">فئات CleanSkip</string>
+    <string name="settings_playback_clean_skip_none">لم يتم تحديد أي فئة</string>
+    <string name="settings_playback_clean_skip_sex_nudity">الجنس والعري</string>
+    <string name="settings_playback_clean_skip_sex_nudity_description">تخطي المحتوى الجنسي والعري.</string>
+    <string name="settings_playback_clean_skip_violence_gore">العنف والدماء</string>
+    <string name="settings_playback_clean_skip_violence_gore_description">تخطي مشاهد العنف والدماء.</string>
+    <string name="settings_playback_clean_skip_profanity">الألفاظ النابية</string>
+    <string name="settings_playback_clean_skip_profanity_description">تخطي الألفاظ النابية والشتائم.</string>
+    <string name="settings_playback_clean_skip_drugs">المخدرات</string>
+    <string name="settings_playback_clean_skip_drugs_description">تخطي مشاهد المخدرات والكحول.</string>
+    <string name="settings_playback_clean_skip_frightening">المشاهد المخيفة والعنيفة نفسيًا</string>
+    <string name="settings_playback_clean_skip_frightening_description">تخطي المشاهد المخيفة أو الموترة.</string>
 </resources>

@@ -760,6 +760,77 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
     }
 
+    val cleanSkipSession = remember { createCleanSkipSession() }
+    DisposableEffect(cleanSkipSession) {
+        onDispose { cleanSkipSession.reset() }
+    }
+
+    LaunchedEffect(
+        activeVideoId,
+        activeSourceUrl,
+        parentMetaId,
+        parentMetaType,
+        contentType,
+        activeSeasonNumber,
+        activeEpisodeNumber,
+        playerSettingsUiState.cleanSkipEnabled,
+        networkCondition,
+    ) {
+        cleanSkipSession.reset()
+        if (!playerSettingsUiState.cleanSkipEnabled || isNetworkOffline()) {
+            return@LaunchedEffect
+        }
+        val resolvedTitle = (metaUiState.meta ?: playerMeta)?.name?.takeIf { it.isNotBlank() } ?: args.title
+        launch {
+            withTimeoutOrNull(SKIP_INTERVAL_RESOLVE_TIMEOUT_MS) {
+                val resolvedImdbId = resolveParentalGuideImdbId() ?: return@withTimeoutOrNull
+                cleanSkipSession.loadForMedia(
+                    title = resolvedTitle,
+                    imdbId = resolvedImdbId,
+                    contentType = contentType ?: parentMetaType,
+                    seasonNumber = activeSeasonNumber,
+                    episodeNumber = activeEpisodeNumber,
+                    sourceUrl = activeSourceUrl,
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(lastManualSkipSeekPositions) {
+        val (fromMs, toMs) = lastManualSkipSeekPositions ?: return@LaunchedEffect
+        cleanSkipSession.onManualSeek(fromMs = fromMs, toMs = toMs)
+    }
+
+    LaunchedEffect(
+        playbackSnapshot.positionMs,
+        playbackSnapshot.durationMs,
+        playbackSnapshot.isPlaying,
+        playbackSnapshot.isLoading,
+        playbackSnapshot.isEnded,
+        playerSettingsUiState.cleanSkipEnabled,
+        playerSettingsUiState.cleanSkipCategories,
+        isScrubbingTimeline,
+        initialSeekApplied,
+    ) {
+        val controller = playerController ?: return@LaunchedEffect
+        if (playerControllerSourceUrl != activeSourceUrl || isPartyControlLocked) return@LaunchedEffect
+        val seekTargetMs = cleanSkipSession.evaluateSeekTargetMs(
+            positionMs = playbackSnapshot.positionMs,
+            durationMs = playbackSnapshot.durationMs,
+            isPlaying = playbackSnapshot.isPlaying,
+            isLoading = playbackSnapshot.isLoading,
+            isEnded = playbackSnapshot.isEnded,
+            isScrubbing = isScrubbingTimeline,
+            initialSeekApplied = initialSeekApplied,
+            enabled = playerSettingsUiState.cleanSkipEnabled,
+            enabledCategoryKeys = playerSettingsUiState.cleanSkipCategories,
+        ) ?: return@LaunchedEffect
+
+        controller.seekTo(seekTargetMs)
+        scheduleProgressSyncAfterSeek()
+        publishPartyPlayback(positionMs = seekTargetMs)
+    }
+
     LaunchedEffect(
         playerMetaVideos,
         shuffleSettings,

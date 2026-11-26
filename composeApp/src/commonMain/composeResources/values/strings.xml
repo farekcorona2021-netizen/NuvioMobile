@@ -2598,4 +2598,18 @@
     <string name="subtitle_shadow_size">Shadow size</string>
     <string name="subtitle_outline_width">Outline width</string>
     <string name="subtitle_reset_appearance">Reset appearance</string>
+    <string name="settings_playback_clean_skip">CleanSkip</string>
+    <string name="settings_playback_clean_skip_description">Automatically skip unwanted scenes during streaming playback.</string>
+    <string name="settings_playback_clean_skip_categories">CleanSkip categories</string>
+    <string name="settings_playback_clean_skip_none">None selected</string>
+    <string name="settings_playback_clean_skip_sex_nudity">Sex &amp; Nudity</string>
+    <string name="settings_playback_clean_skip_sex_nudity_description">Skip sexual content and nudity.</string>
+    <string name="settings_playback_clean_skip_violence_gore">Violence &amp; Gore</string>
+    <string name="settings_playback_clean_skip_violence_gore_description">Skip graphic violence and gore.</string>
+    <string name="settings_playback_clean_skip_profanity">Profanity</string>
+    <string name="settings_playback_clean_skip_profanity_description">Skip strong language and profanity.</string>
+    <string name="settings_playback_clean_skip_drugs">Drugs</string>
+    <string name="settings_playback_clean_skip_drugs_description">Skip drug, alcohol, and substance use.</string>
+    <string name="settings_playback_clean_skip_frightening">Frightening &amp; Intense Scenes</string>
+    <string name="settings_playback_clean_skip_frightening_description">Skip scary or intense scenes.</string>
 </resources>

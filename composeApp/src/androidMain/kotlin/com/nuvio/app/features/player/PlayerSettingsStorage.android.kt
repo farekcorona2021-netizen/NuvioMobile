@@ -94,6 +94,8 @@ actual object PlayerSettingsStorage {
     private const val autoSkipMovieCreditsKey = "auto_skip_movie_credits"
     private const val autoSkipSegmentTypesKey = "auto_skip_segment_types"
     private const val autoSkipPostCreditsKey = "auto_skip_post_credits"
+    private const val cleanSkipEnabledKey = "clean_skip_enabled"
+    private const val cleanSkipCategoriesKey = "clean_skip_categories"
     private const val animeSkipEnabledKey = "animeskip_enabled"
     private const val animeSkipClientIdKey = "animeskip_client_id"
     private const val introDbApiKeyKey = "introdb_api_key"
@@ -187,6 +189,8 @@ actual object PlayerSettingsStorage {
         autoSkipMovieCreditsKey,
         autoSkipSegmentTypesKey,
         autoSkipPostCreditsKey,
+        cleanSkipEnabledKey,
+        cleanSkipCategoriesKey,
         animeSkipEnabledKey,
         animeSkipClientIdKey,
         streamAutoPlayNextEpisodeEnabledKey,
@@ -1251,6 +1255,40 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadCleanSkipEnabled(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(cleanSkipEnabledKey)
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getBoolean(key, false)
+            } else {
+                null
+            }
+        }
+
+    actual fun saveCleanSkipEnabled(enabled: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(cleanSkipEnabledKey), enabled)
+            ?.apply()
+    }
+
+    actual fun loadCleanSkipCategories(): Set<String>? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(cleanSkipCategoriesKey)
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getStringSet(key, emptySet())?.toSet()
+            } else {
+                null
+            }
+        }
+
+    actual fun saveCleanSkipCategories(categories: Set<String>) {
+        preferences
+            ?.edit()
+            ?.putStringSet(ProfileScopedKey.of(cleanSkipCategoriesKey), categories)
+            ?.apply()
+    }
+
     actual fun loadAnimeSkipEnabled(): Boolean? =
         preferences?.let { sharedPreferences ->
             val key = ProfileScopedKey.of(animeSkipEnabledKey)
@@ -1671,6 +1709,8 @@ actual object PlayerSettingsStorage {
         loadSkipIntroEnabled()?.let { put(skipIntroEnabledKey, encodeSyncBoolean(it)) }
         loadAutoSkipMovieCredits()?.let { put(autoSkipMovieCreditsKey, encodeSyncBoolean(it)) }
         loadAutoSkipSegmentTypes()?.let { put(autoSkipSegmentTypesKey, encodeSyncStringSet(it)) }
+        loadCleanSkipEnabled()?.let { put(cleanSkipEnabledKey, encodeSyncBoolean(it)) }
+        loadCleanSkipCategories()?.let { put(cleanSkipCategoriesKey, encodeSyncStringSet(it)) }
         loadAutoSkipPostCredits()?.let { put(autoSkipPostCreditsKey, encodeSyncBoolean(it)) }
         loadAnimeSkipEnabled()?.let { put(animeSkipEnabledKey, encodeSyncBoolean(it)) }
         loadAnimeSkipClientId()?.let { put(animeSkipClientIdKey, encodeSyncString(it)) }
@@ -1768,6 +1808,8 @@ actual object PlayerSettingsStorage {
         payload.decodeSyncBoolean(skipIntroEnabledKey)?.let(::saveSkipIntroEnabled)
         payload.decodeSyncBoolean(autoSkipMovieCreditsKey)?.let(::saveAutoSkipMovieCredits)
         payload.decodeSyncStringSet(autoSkipSegmentTypesKey)?.let(::saveAutoSkipSegmentTypes)
+        payload.decodeSyncBoolean(cleanSkipEnabledKey)?.let(::saveCleanSkipEnabled)
+        payload.decodeSyncStringSet(cleanSkipCategoriesKey)?.let(::saveCleanSkipCategories)
         payload.decodeSyncBoolean(autoSkipPostCreditsKey)?.let(::saveAutoSkipPostCredits)
         payload.decodeSyncBoolean(animeSkipEnabledKey)?.let(::saveAnimeSkipEnabled)
         payload.decodeSyncString(animeSkipClientIdKey)?.let(::saveAnimeSkipClientId)

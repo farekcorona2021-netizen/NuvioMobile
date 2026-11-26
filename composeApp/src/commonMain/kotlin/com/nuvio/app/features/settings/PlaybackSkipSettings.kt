@@ -7,9 +7,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.semantics.Role
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +42,7 @@ internal fun PlaybackSkipSettings(
     settings: PlayerSettingsUiState,
 ) {
     var showAutoSkipSegmentDialog by remember { mutableStateOf(false) }
+    var showCleanSkipCategoriesDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
             title = stringResource(Res.string.settings_playback_section_skip_segments),
@@ -117,6 +123,23 @@ internal fun PlaybackSkipSettings(
                         )
                     }
                 }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_clean_skip),
+                    description = stringResource(Res.string.settings_playback_clean_skip_description),
+                    checked = settings.cleanSkipEnabled,
+                    enabled = !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setCleanSkipEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_playback_clean_skip_categories),
+                    description = cleanSkipCategoriesSummary(settings.cleanSkipCategories),
+                    enabled = settings.cleanSkipEnabled && !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onClick = { showCleanSkipCategoriesDialog = true },
+                )
             }
         }
     }
@@ -127,6 +150,95 @@ internal fun PlaybackSkipSettings(
             onTypeToggled = PlayerSettingsRepository::setAutoSkipSegmentTypeEnabled,
             onDismiss = { showAutoSkipSegmentDialog = false },
         )
+    }
+
+    if (showCleanSkipCategoriesDialog) {
+        CleanSkipCategorySelectionDialog(
+            selectedCategories = settings.cleanSkipCategories,
+            onCategoryToggled = PlayerSettingsRepository::setCleanSkipCategoryEnabled,
+            onDismiss = { showCleanSkipCategoriesDialog = false },
+        )
+    }
+}
+
+private data class CleanSkipCategoryOption(
+    val key: String,
+    val label: String,
+    val description: String,
+)
+
+@Composable
+private fun cleanSkipCategoryOptions(): List<CleanSkipCategoryOption> = listOf(
+    CleanSkipCategoryOption(
+        key = "sex_nudity",
+        label = stringResource(Res.string.settings_playback_clean_skip_sex_nudity),
+        description = stringResource(Res.string.settings_playback_clean_skip_sex_nudity_description),
+    ),
+    CleanSkipCategoryOption(
+        key = "violence_gore",
+        label = stringResource(Res.string.settings_playback_clean_skip_violence_gore),
+        description = stringResource(Res.string.settings_playback_clean_skip_violence_gore_description),
+    ),
+    CleanSkipCategoryOption(
+        key = "profanity",
+        label = stringResource(Res.string.settings_playback_clean_skip_profanity),
+        description = stringResource(Res.string.settings_playback_clean_skip_profanity_description),
+    ),
+    CleanSkipCategoryOption(
+        key = "drugs",
+        label = stringResource(Res.string.settings_playback_clean_skip_drugs),
+        description = stringResource(Res.string.settings_playback_clean_skip_drugs_description),
+    ),
+    CleanSkipCategoryOption(
+        key = "frightening_intense",
+        label = stringResource(Res.string.settings_playback_clean_skip_frightening),
+        description = stringResource(Res.string.settings_playback_clean_skip_frightening_description),
+    ),
+)
+
+@Composable
+private fun cleanSkipCategoriesSummary(selected: Set<String>): String {
+    if (selected.isEmpty()) return stringResource(Res.string.settings_playback_clean_skip_none)
+    val options = cleanSkipCategoryOptions()
+    return options
+        .filter { it.key in selected }
+        .joinToString(", ") { it.label }
+        .ifEmpty { stringResource(Res.string.settings_playback_clean_skip_none) }
+}
+
+@Composable
+private fun CleanSkipCategorySelectionDialog(
+    selectedCategories: Set<String>,
+    onCategoryToggled: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val options = cleanSkipCategoryOptions()
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.heightIn(max = 560.dp),
+        title = stringResource(Res.string.settings_playback_clean_skip_categories),
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(options, key = { it.key }) { option ->
+                val isSelected = option.key in selectedCategories
+                DialogOption(
+                    text = option.label,
+                    description = option.description,
+                    selected = isSelected,
+                    role = Role.Checkbox,
+                    onClick = { onCategoryToggled(option.key, !isSelected) },
+                )
+            }
+        }
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.action_done),
+                onClick = onDismiss,
+            )
+        }
     }
 }
 
