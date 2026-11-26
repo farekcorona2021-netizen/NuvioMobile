@@ -1,0 +1,58 @@
+name: CleanSkip Debug Build
+
+on:
+  push:
+    branches: [cleanskip]
+  pull_request:
+    branches: [cleanskip]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanskip-debug-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and build fullDebug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare runtime properties
+        run: touch local.properties
+
+      - name: Run CleanSkip host tests
+        run: ./gradlew :composeApp:androidHostTest --tests 'com.nuvio.app.contentskip.*' --stacktrace
+
+      - name: Build fullDebug APK
+        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+
+      - name: Verify APK artifact
+        run: |
+          apk="androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk"
+          test -s "$apk"
+          echo "APK: $apk"
+          ls -lh "$apk"
+
+      - name: Upload fullDebug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-cleanskip-full-debug
+          path: androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
+          if-no-files-found: error
+          retention-days: 14
