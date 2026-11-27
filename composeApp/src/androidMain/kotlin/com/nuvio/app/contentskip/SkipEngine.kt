@@ -265,19 +265,23 @@ object SkipEngine {
 
     private suspend fun readFromDiskCache(cacheKey: String, nowMs: Long): CachedSkipEntry? =
         withContext(Dispatchers.IO) {
-            val file = cacheFileFor(cacheKey) ?: return@withContext null
-            if (!file.exists()) return@withContext null
-            val fetchedAtMs = file.lastModified()
-            if (nowMs - fetchedAtMs >= POSITIVE_CACHE_TTL_MS) {
-                file.delete()
-                return@withContext null
-            }
-            val parsed = runCatching { SkipFileParser.parse(file.readText()) }.getOrNull()
-            if (parsed == null || parsed.scenes.isEmpty()) {
-                null
-            } else {
-                CachedSkipEntry(skipFile = parsed, fetchedAtMs = fetchedAtMs)
-            }
+            runCatching {
+                val file = cacheFileFor(cacheKey) ?: return@runCatching null
+                if (!file.exists()) return@runCatching null
+                val fetchedAtMs = file.lastModified()
+                if (nowMs - fetchedAtMs >= POSITIVE_CACHE_TTL_MS) {
+                    file.delete()
+                    return@runCatching null
+                }
+                val parsed = SkipFileParser.parse(file.readText())
+                if (parsed.scenes.isEmpty()) {
+                    null
+                } else {
+                    CachedSkipEntry(skipFile = parsed, fetchedAtMs = fetchedAtMs)
+                }
+            }.onFailure { error ->
+                log.w(error) { "CleanSkip disk cache read failed for $cacheKey" }
+            }.getOrNull()
         }
 
     private suspend fun writeToDiskCache(cacheKey: String, rawSkp: String) {
