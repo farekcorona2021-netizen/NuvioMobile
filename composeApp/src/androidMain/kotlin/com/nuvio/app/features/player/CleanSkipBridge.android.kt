@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import co.touchlab.kermit.Logger
 import com.nuvio.app.contentskip.CleanSkipCategory
 import com.nuvio.app.contentskip.CleanSkipMediaRequest
 import com.nuvio.app.contentskip.SkipController
@@ -8,6 +9,7 @@ import com.nuvio.app.contentskip.SkipEngine
 internal actual fun createCleanSkipSession(): CleanSkipSession = AndroidCleanSkipSession()
 
 private class AndroidCleanSkipSession : CleanSkipSession {
+    private val log = Logger.withTag("CleanSkipSession")
     private val controller = SkipController()
 
     override suspend fun loadForMedia(
@@ -31,6 +33,10 @@ private class AndroidCleanSkipSession : CleanSkipSession {
             ),
         )
         controller.setSkipFile(skipFile)
+        log.d {
+            "CleanSkip loaded ${skipFile?.scenes?.size ?: 0} scenes for " +
+                "imdb=$imdbId contentType=$contentType s=$seasonNumber e=$episodeNumber"
+        }
     }
 
     override fun onManualSeek(fromMs: Long, toMs: Long) {

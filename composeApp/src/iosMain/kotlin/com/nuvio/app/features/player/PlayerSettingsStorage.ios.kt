@@ -185,6 +185,8 @@ actual object PlayerSettingsStorage {
         autoSkipMovieCreditsKey,
         autoSkipSegmentTypesKey,
         autoSkipPostCreditsKey,
+        cleanSkipEnabledKey,
+        cleanSkipCategoriesKey,
         animeSkipEnabledKey,
         animeSkipClientIdKey,
         streamAutoPlayNextEpisodeEnabledKey,

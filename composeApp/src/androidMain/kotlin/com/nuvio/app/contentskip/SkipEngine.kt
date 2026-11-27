@@ -103,11 +103,11 @@ object SkipEngine {
             }
         }
 
-        readFromDiskCache(cacheKey, nowMs)?.let { diskFile ->
+        readFromDiskCache(cacheKey, nowMs)?.let { diskEntry ->
             cacheMutex.withLock {
-                memoryCache[cacheKey] = CachedSkipEntry(diskFile, nowMs)
+                memoryCache[cacheKey] = diskEntry
             }
-            return diskFile
+            return diskEntry.skipFile
         }
 
         val fetchedResult = runCatching {
@@ -121,7 +121,7 @@ object SkipEngine {
         }
 
         val skipFile = fetchedResult.getOrNull()
-        if (skipFile != null && skipFile.scenes.isNotEmpty()) {
+        if (skipFile != null && skipFile.parsed.scenes.isNotEmpty()) {
             writeToDiskCache(cacheKey, skipFile.rawOriginalText)
             cacheMutex.withLock {
                 memoryCache[cacheKey] = CachedSkipEntry(skipFile.parsed, nowMs)
@@ -263,16 +263,21 @@ object SkipEngine {
         return File(dir, safeName)
     }
 
-    private suspend fun readFromDiskCache(cacheKey: String, nowMs: Long): SkipFile? =
+    private suspend fun readFromDiskCache(cacheKey: String, nowMs: Long): CachedSkipEntry? =
         withContext(Dispatchers.IO) {
             val file = cacheFileFor(cacheKey) ?: return@withContext null
             if (!file.exists()) return@withContext null
-            if (nowMs - file.lastModified() >= POSITIVE_CACHE_TTL_MS) {
+            val fetchedAtMs = file.lastModified()
+            if (nowMs - fetchedAtMs >= POSITIVE_CACHE_TTL_MS) {
                 file.delete()
                 return@withContext null
             }
             val parsed = runCatching { SkipFileParser.parse(file.readText()) }.getOrNull()
-            if (parsed == null || parsed.scenes.isEmpty()) null else parsed
+            if (parsed == null || parsed.scenes.isEmpty()) {
+                null
+            } else {
+                CachedSkipEntry(skipFile = parsed, fetchedAtMs = fetchedAtMs)
+            }
         }
 
     private suspend fun writeToDiskCache(cacheKey: String, rawSkp: String) {

@@ -296,6 +296,118 @@ class CleanSkipTest {
         assertEquals(40_000L, eval2.seekToMs)
     }
 
+    @Test
+    fun parseRealVideoSkipFileWithoutParenthesesOrDescriptions() {
+        // Captured from https://videoskip.herokuapp.com/exchange/skip/777/download/
+        val raw = """
+            0:00:15.5
+
+            0:23:12.67 --> 0:24:47.8
+            Nudity 3
+
+            1:14:48.57 --> 1:15:13.63
+            Nudity 3
+
+            1:15:29.15 --> 1:17:00.29
+            Nudity 3
+
+            {"amazon":0}
+        """.trimIndent()
+
+        val parsed = SkipFileParser.parse(raw)
+        assertEquals(15_500L, parsed.referenceTimestampMs)
+        assertEquals(3, parsed.scenes.size)
+        assertTrue(parsed.scenes.all { it.category == CleanSkipCategory.SEX_NUDITY })
+        assertEquals(3, parsed.scenes.first().severity)
+        assertEquals(1_392_670L, parsed.scenes.first().startMs)
+        assertEquals(1_487_800L, parsed.scenes.first().endMs)
+    }
+
+    @Test
+    fun realVideoSkipSearchHtmlPicksExactEpisodeAndDeduplicatesMovieLinks() {
+        // Captured structure from VideoSkip's search page. The same movie link appears in both
+        // the "skip files" and "requests" tables, and the series page is listed separately.
+        val movieSearchHtml = """
+            <h3 class="mt-4">Videos with skip files </h3>
+            <table class="table table-striped">
+                <tr><td><a href="/exchange/videos/805/">Oppenheimer (2023)</a></td></tr>
+            </table>
+            <h3 class="mt-4">Videos with requests </h3>
+            <table class="table table-striped">
+                <tr><td><a href="/exchange/videos/805/">Oppenheimer (2023)</a></td></tr>
+            </table>
+        """.trimIndent()
+
+        assertEquals(
+            listOf("/exchange/videos/805/"),
+            SkipEngine.extractCandidateVideoPaths(movieSearchHtml, isSeries = false, season = null, episode = null),
+        )
+
+        val seriesSearchHtml = """
+            <a href="/exchange/series/225/">Game of Thrones</a>
+            <a href="/exchange/videos/437/">Game of Thrones S1 E10: Fire and Blood (2011)</a>
+            <a href="/exchange/videos/435/">Game of Thrones S1 E1: Winter Is Coming (2011)</a>
+            <a href="/exchange/videos/438/">Game of Thrones S1 E2: The Kingsroad (2011)</a>
+        """.trimIndent()
+
+        assertEquals(
+            listOf("/exchange/videos/435/"),
+            SkipEngine.extractCandidateVideoPaths(seriesSearchHtml, isSeries = true, season = 1, episode = 1),
+        )
+        assertEquals(
+            listOf("/exchange/videos/437/"),
+            SkipEngine.extractCandidateVideoPaths(seriesSearchHtml, isSeries = true, season = 1, episode = 10),
+        )
+        assertEquals(
+            emptyList(),
+            SkipEngine.extractCandidateVideoPaths(seriesSearchHtml, isSeries = true, season = 2, episode = 1),
+        )
+    }
+
+    @Test
+    fun durationClampingAndRewindReEnableSkipping() {
+        val controller = SkipController(entryMarginMs = 100L, seekCooldownMs = 0L)
+        controller.setSkipFile(
+            SkipFileParser.parse(
+                """
+                00:00:10.00 --> 00:00:20.00
+                violence 2 (long scene)
+                """.trimIndent(),
+            ),
+        )
+
+        // Scene ends after the media duration: clamp to the last valid millisecond.
+        val clamped = controller.evaluate(
+            positionMs = 10_500L,
+            durationMs = 15_000L,
+            isPlaying = true,
+            isLoading = false,
+            isEnded = false,
+            isScrubbing = false,
+            initialSeekApplied = true,
+            enabled = true,
+            enabledCategories = setOf(CleanSkipCategory.VIOLENCE_GORE),
+        )
+        assertNotNull(clamped)
+        assertEquals(14_999L, clamped.seekToMs)
+
+        // Rewinding before a handled scene makes it eligible again.
+        controller.onManualSeek(fromMs = 30_000L, toMs = 5_000L)
+        val replay = controller.evaluate(
+            positionMs = 10_500L,
+            durationMs = 15_000L,
+            isPlaying = true,
+            isLoading = false,
+            isEnded = false,
+            isScrubbing = false,
+            initialSeekApplied = true,
+            enabled = true,
+            enabledCategories = setOf(CleanSkipCategory.VIOLENCE_GORE),
+        )
+        assertNotNull(replay)
+        assertEquals(14_999L, replay.seekToMs)
+    }
+
     private class FakeEngineController(
         override val playbackEngine: AndroidPlaybackEngine,
     ) : PlayerEngineController {

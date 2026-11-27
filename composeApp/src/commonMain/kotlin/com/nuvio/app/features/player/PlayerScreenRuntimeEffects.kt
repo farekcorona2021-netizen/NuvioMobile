@@ -78,6 +78,27 @@ private fun rememberNetworkCondition(): NetworkCondition {
     return uiState.condition
 }
 
+/**
+ * CleanSkip matches episodes through the series IMDb page on VideoSkip. Prefer the parent
+ * series id over an episode-specific id so we never look up the wrong show, then fall back to
+ * the existing parental-guide resolver (which also handles TMDB ids).
+ */
+private suspend fun PlayerScreenRuntime.resolveCleanSkipImdbId(): String? {
+    val mediaType = contentType ?: parentMetaType
+    val meta = (metaUiState.meta ?: playerMeta)?.takeIf { it.id == parentMetaId }
+    val parentImdbId = extractParentalGuideImdbId(parentMetaId)
+    val metaImdbId = extractParentalGuideImdbId(meta?.imdbId)
+    val videoImdbId = extractParentalGuideImdbId(activeVideoId)
+    val isSeries = mediaType.equals("series", ignoreCase = true) ||
+        (activeSeasonNumber != null && activeEpisodeNumber != null)
+    val preferred = if (isSeries) {
+        parentImdbId ?: metaImdbId ?: videoImdbId
+    } else {
+        metaImdbId ?: parentImdbId ?: videoImdbId
+    }
+    return preferred ?: resolveParentalGuideImdbId()
+}
+
 @Composable
 internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     val networkCondition = rememberNetworkCondition()
@@ -783,7 +804,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val resolvedTitle = (metaUiState.meta ?: playerMeta)?.name?.takeIf { it.isNotBlank() } ?: args.title
         launch {
             withTimeoutOrNull(SKIP_INTERVAL_RESOLVE_TIMEOUT_MS) {
-                val resolvedImdbId = resolveParentalGuideImdbId() ?: return@withTimeoutOrNull
+                val resolvedImdbId = resolveCleanSkipImdbId() ?: return@withTimeoutOrNull
                 cleanSkipSession.loadForMedia(
                     title = resolvedTitle,
                     imdbId = resolvedImdbId,
@@ -811,9 +832,13 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         playerSettingsUiState.cleanSkipCategories,
         isScrubbingTimeline,
         initialSeekApplied,
+        activeSkipInterval,
+        showNextEpisodeCard,
     ) {
         val controller = playerController ?: return@LaunchedEffect
         if (playerControllerSourceUrl != activeSourceUrl || isPartyControlLocked) return@LaunchedEffect
+        // Never fight an Intro/Outro auto-skip or the next-episode card.
+        if (activeSkipInterval != null || showNextEpisodeCard) return@LaunchedEffect
         val seekTargetMs = cleanSkipSession.evaluateSeekTargetMs(
             positionMs = playbackSnapshot.positionMs,
             durationMs = playbackSnapshot.durationMs,
